@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sleek Responsive Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles to enhance aesthetics and responsiveness */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1f2937; /* Dark background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .calculator {
+            background-color: #374151; /* Slightly lighter body */
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 
+                        0 8px 10px -6px rgba(0, 0, 0, 0.4);
+            max-width: 400px;
+            width: 90vw; /* Fluid width */
+            border-radius: 1.5rem; /* More rounded corners */
+            padding: 1rem;
+            transition: all 0.3s ease;
+        }
+        /* Style for the button grid */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.75rem;
+        }
+        .calc-button {
+            height: 4rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+            border-radius: 9999px; /* Pill shape for buttons */
+            cursor: pointer;
+            transition: background-color 0.15s, transform 0.05s, box-shadow 0.15s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+            box-shadow: 0 4px #1f2937; /* Button shadow */
+        }
+        .calc-button:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px #1f2937;
+        }
+        /* Special styles for operator and equals buttons */
+        .operator-button {
+            background-color: #f59e0b; /* Amber */
+            color: #1f2937;
+        }
+        .operator-button:hover {
+            background-color: #d97706;
+        }
+        .number-button, .other-button {
+            background-color: #4b5563; /* Gray */
+            color: #f3f4f6;
+        }
+        .number-button:hover, .other-button:hover {
+            background-color: #6b7280;
+        }
+        /* Custom style for the zero button spanning two columns */
+        .span-2 {
+            grid-column: span 2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator" id="calculator">
+        <!-- Display Screen -->
+        <div class="bg-gray-800 p-4 mb-4 rounded-xl shadow-inner border-2 border-gray-700">
+            <div id="previous-operation" class="text-gray-400 text-lg h-6 overflow-hidden text-right"></div>
+            <div id="current-display" class="text-white text-5xl font-light h-12 overflow-hidden text-right leading-tight">0</div>
+        </div>
+
+        <!-- Button Grid -->
+        <div class="grid-container">
+            <!-- First Row -->
+            <button class="calc-button other-button" data-action="clear" aria-label="Clear">C</button>
+            <button class="calc-button other-button" data-action="delete" aria-label="Delete">DEL</button>
+            <button class="calc-button other-button" data-input="%" aria-label="Percentage">%</button>
+            <button class="calc-button operator-button" data-operator="/" aria-label="Divide">/</button>
+
+            <!-- Second Row -->
+            <button class="calc-button number-button" data-input="7" aria-label="Seven">7</button>
+            <button class="calc-button number-button" data-input="8" aria-label="Eight">8</button>
+            <button class="calc-button number-button" data-input="9" aria-label="Nine">9</button>
+            <button class="calc-button operator-button" data-operator="*" aria-label="Multiply">x</button>
+
+            <!-- Third Row -->
+            <button class="calc-button number-button" data-input="4" aria-label="Four">4</button>
+            <button class="calc-button number-button" data-input="5" aria-label="Five">5</button>
+            <button class="calc-button number-button" data-input="6" aria-label="Six">6</button>
+            <button class="calc-button operator-button" data-operator="-" aria-label="Subtract">-</button>
+
+            <!-- Fourth Row -->
+            <button class="calc-button number-button" data-input="1" aria-label="One">1</button>
+            <button class="calc-button number-button" data-input="2" aria-label="Two">2</button>
+            <button class="calc-button number-button" data-input="3" aria-label="Three">3</button>
+            <button class="calc-button operator-button" data-operator="+" aria-label="Add">+</button>
+
+            <!-- Fifth Row -->
+            <button class="calc-button number-button span-2" data-input="0" aria-label="Zero">0</button>
+            <button class="calc-button number-button" data-input="." aria-label="Decimal Point">.</button>
+            <button class="calc-button operator-button" data-action="calculate" aria-label="Equals">=</button>
+        </div>
+    </div>
+
+    <script>
+        // Calculator Logic
+        const display = document.getElementById('current-display');
+        const previousOperation = document.getElementById('previous-operation');
+        const calculator = document.getElementById('calculator');
+
+        let currentOperand = '0';
+        let previousOperand = '';
+        let operation = undefined;
+        let waitingForSecondOperand = false;
+        let lastResult = null; // Store the last successful result
+
+        // Utility function to update the display
+        function updateDisplay() {
+            // Format number with commas for display but keep the internal value as plain string
+            function formatNumber(numberString) {
+                if (numberString === '' || numberString === 'Error') return numberString;
+
+                // Handle the case where a number ends with a decimal but no digits yet (e.g., '12.')
+                const [integerPart, decimalPart] = numberString.split('.');
+                
+                // Use built-in locale formatting for the integer part
+                const formattedInteger = parseFloat(integerPart).toLocaleString('en-US', {
+                    maximumFractionDigits: 0
+                });
+
+                if (decimalPart === undefined) {
+                    return formattedInteger;
+                } else {
+                    // Re-append the decimal part without modifying it
+                    return `${formattedInteger}.${decimalPart}`;
+                }
+            }
+
+            // Update main display
+            display.textContent = formatNumber(currentOperand);
+
+            // Update previous operation display
+            if (operation != null) {
+                previousOperation.textContent = `${formatNumber(previousOperand)} ${operation}`;
+            } else {
+                previousOperation.textContent = '';
+            }
+        }
+
+        // Function to clear all state
+        function clear() {
+            currentOperand = '0';
+            previousOperand = '';
+            operation = undefined;
+            waitingForSecondOperand = false;
+            lastResult = null;
+        }
+
+        // Function to delete the last character
+        function deleteDigit() {
+            if (currentOperand === 'Error') {
+                clear();
+                return;
+            }
+            if (currentOperand.length === 1) {
+                currentOperand = '0';
+            } else {
+                currentOperand = currentOperand.slice(0, -1);
+            }
+            waitingForSecondOperand = false; // Allow further input after deletion
+        }
+
+        // Function to append a number or decimal point
+        function appendInput(input) {
+            if (currentOperand === 'Error') {
+                clear();
+            }
+
+            // If we have just finished a calculation or selected an operator, start a new operand
+            if (waitingForSecondOperand) {
+                currentOperand = input === '.' ? '0.' : input;
+                waitingForSecondOperand = false;
+                return;
+            }
+
+            // Handle decimal point input
+            if (input === '.') {
+                if (currentOperand.includes('.')) return; // Only one decimal allowed
+            }
+
+            // Prevent leading zero unless it's a decimal
+            if (currentOperand === '0' && input !== '.') {
+                currentOperand = input;
+            } else {
+                currentOperand += input;
+            }
+
+            // Limit display size
+            if (currentOperand.length > 20) {
+                 currentOperand = currentOperand.substring(0, 20);
+            }
+        }
+
+        // Function to select an operation
+        function chooseOperation(op) {
+            if (currentOperand === 'Error') return;
+
+            // If an operation is already selected and we have an operand, calculate first
+            if (previousOperand !== '' && !waitingForSecondOperand) {
+                calculate();
+            }
+
+            // Special handling for percentage
+            if (op === '%') {
+                if (parseFloat(currentOperand) !== 0) {
+                    currentOperand = (parseFloat(currentOperand) / 100).toString();
+                }
+                // Don't set the operation state, just apply the percentage
+                updateDisplay();
+                return;
+            }
+
+            operation = op;
+            previousOperand = currentOperand;
+            waitingForSecondOperand = true;
+        }
+
+        // Function to perform the calculation
+        function calculate() {
+            let result;
+            const prev = parseFloat(previousOperand);
+            const current = parseFloat(currentOperand);
+
+            if (isNaN(prev) || isNaN(current)) return;
+
+            switch (operation) {
+                case '+':
+                    result = prev + current;
+                    break;
+                case '-':
+                    result = prev - current;
+                    break;
+                case '*':
+                    result = prev * current;
+                    break;
+                case '/':
+                    if (current === 0) {
+                        currentOperand = 'Error';
+                        previousOperand = '';
+                        operation = undefined;
+                        return;
+                    }
+                    result = prev / current;
+                    break;
+                default:
+                    return;
+            }
+
+            // Handle potential float inaccuracies and limit decimal places
+            result = parseFloat(result.toFixed(10));
+            
+            currentOperand = result.toString();
+            operation = undefined;
+            previousOperand = '';
+            waitingForSecondOperand = true; // Ready for a new number input
+        }
+
+        // Event listener for all button clicks
+        calculator.addEventListener('click', (e) => {
+            const target = e.target.closest('.calc-button');
+            if (!target) return; // If clicked outside a button
+
+            if (target.dataset.input) {
+                appendInput(target.dataset.input);
+            } else if (target.dataset.operator) {
+                chooseOperation(target.dataset.operator);
+            } else if (target.dataset.action === 'clear') {
+                clear();
+            } else if (target.dataset.action === 'delete') {
+                deleteDigit();
+            } else if (target.dataset.action === 'calculate') {
+                calculate();
+            }
+
+            updateDisplay();
+        });
+
+        // Initialize display
+        updateDisplay();
+    </script>
+</body>
+</html>
